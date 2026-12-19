@@ -19,7 +19,7 @@ html { background: var(--paper); color: var(--ink); }
 body { margin: 0; font: 16px/1.6 var(--sans); }
 a { color: var(--verdigris-text); }
 
-.page { max-width: 760px; margin: 0 auto; padding: 32px 24px 64px; }
+.page { max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; }
 .label {
   font: 17px var(--serif-accent);
   font-variant-caps: small-caps;
