@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YNTKTS · AR page simulator</title>
+<style>
+@font-face{font-family:"CMU Serif";src:url("../fonts/cmu-serif-500-roman.woff2") format("woff2");font-style:normal}
+@font-face{font-family:"CMU Serif";src:url("../fonts/cmu-serif-500-italic.woff2") format("woff2");font-style:italic}
+:root{--ink:#111A20;--paper:#FAFAF7;--ver:#2F7D6D;--vert:#23655A;--brass:#B08D57;--rule:#D9D6CC;--mute:#5B6670}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:baseline;gap:16px;padding:12px 18px;border-bottom:1px solid var(--ink)}
+header h1{font:400 20px "CMU Serif",serif;font-variant:small-caps;letter-spacing:.02em;margin:0}
+header p{margin:0;color:var(--mute);font:italic 13px "CMU Serif",serif}
+main{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 50px)}
+#panel{border-right:1px solid var(--rule);padding:8px 14px 40px;overflow:auto;max-height:calc(100vh - 50px)}
+#panel h2{font:400 14px "CMU Serif",serif;font-variant:small-caps;letter-spacing:.03em;margin:16px 0 6px;padding-bottom:2px;border-bottom:1px solid var(--ink)}
+.row{display:grid;grid-template-columns:104px 1fr 46px;align-items:center;gap:6px;margin:3px 0}
+.row label{color:var(--mute)}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+.row input[type=range]{width:100%;accent-color:var(--ver)}
+.row select{grid-column:2/4;font:inherit;padding:2px}
+.row.check{grid-template-columns:1fr}
+button{font:inherit;padding:5px 10px;border:1px solid var(--ink);background:var(--paper);cursor:pointer}
+button.go{background:var(--ink);color:var(--paper)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#work{padding:14px 18px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-content:start}
+.view{position:relative;background:#222;line-height:0}
+.view canvas{width:100%;height:auto;display:block}
+.view canvas+canvas{position:absolute;inset:0;height:100%}
+.cap{font:400 13px "CMU Serif",serif;font-variant:small-caps;letter-spacing:.03em;border-bottom:1px solid var(--ink);margin:0 0 6px;padding-bottom:2px}
+.key{color:var(--mute);font:italic 12px "CMU Serif",serif;margin:6px 0 0}
+.key b{font-style:normal;font-weight:400}
+#stats{width:100%;border-collapse:collapse}
+#stats td{padding:3px 0;border-bottom:1px solid var(--rule)}
+#stats td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#state{font:400 22px "CMU Serif",serif;margin:2px 0 8px}
+.ok{color:var(--vert)}.bad{color:#A4462E}.warn{color:#8C6A33}
+#outside{width:100%;height:auto;background:#EFEDE6;display:block}
+#sweepOut{grid-column:1/3}
+#sweepOut table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+#sweepOut th,#sweepOut td{padding:4px 8px;border:1px solid var(--rule);text-align:center;font-size:12px}
+#sweepOut th{font-weight:400;color:var(--mute)}
+#sweepOut td small{display:block;color:var(--mute)}
+.src-only{display:none}
+</style>
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/",
+"mindar-image":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js"
+}}
+</script>
+</head>
+<body>
+<header><h1>AR page simulator</h1><p>The real tracker and targets.mind, fed by a simulated phone camera over the printed booklet.</p></header>
+<main>
+<aside id="panel"></aside>
+<section id="work">
+  <div>
+    <p class="cap">Phone screen</p>
+    <div class="view"><canvas id="cam"></canvas><canvas id="overlay"></canvas><canvas id="marks"></canvas></div>
+    <p class="key"><b class="ok">green</b> where the page really is · <b class="warn">brass</b> where the tracker thinks it is · thin box = where the model should stand</p>
+  </div>
+  <div>
+    <p class="cap">Tracker</p>
+    <div id="state">starting…</div>
+    <table id="stats"></table>
+    <p class="cap" style="margin-top:14px">Outside view</p>
+    <canvas id="outside" width="680" height="440"></canvas>
+  </div>
+  <div id="sweepOut"></div>
+</section>
+</main>
+<script type="module">
+import * as THREE from "three";
+import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Controller } from "mindar-image";
+
+const PAGE_W = 148, PAGE_H = 210;
+// target order in targets.mind; side = where the page sits in the open spread
+const PAGES = {
+  "03": { index: 0, side: "right", facing: "02", files: ["../models/module.glb"], width: 0.85, lift: 0.08 },
+  "13": { index: 1, side: "right", facing: "12", files: ["../models/harbor.ply"], width: 0.95, lift: 0.02 },
+  "14": { index: 2, side: "left", facing: "15", files: ["../models/shipwreck.ply"], width: 0.9, lift: 0.02 }
+};
+
+const S = {
+  source: "synthetic", page: "13", res: "640x480", vfov: 45,
+  dist: 320, tilt: 20, azimuth: 0, roll: 0, aimX: 0, aimY: 0,
+  motion: "none", shake: 3,
+  gutterLift: 6, gutterWidth: 22, bow: 0, curl: 0, facingAngle: 0, cover: 0,
+  light: 1.2, lightElev: 60, lightAz: -30, gloss: 0.15, ambient: 0.9, phoneShadow: true,
+  blur: 0.4, noise: 0.04, exposure: 1, contrast: 1, smear: 0,
+  filterMinCF: 0.0005, filterBeta: 0.004, warmup: 3, miss: 8,
+  showModel: true, showGhost: true, showOutline: true
+};
+
+const CONTROLS = [
+  ["Input", [
+    ["source", "Camera", ["synthetic", "video file", "webcam"]],
+    ["page", "Page", ["13", "14", "03"]],
+    ["res", "Resolution", ["640x480", "480x640", "1280x720", "720x1280"]],
+    ["vfov", "Real lens vfov °", 30, 75, 1]
+  ]],
+  ["Phone pose", [
+    ["dist", "Distance mm", 120, 800, 5],
+    ["tilt", "Tilt °", 0, 75, 1],
+    ["azimuth", "Walk around °", -180, 180, 1],
+    ["roll", "Roll °", -180, 180, 1],
+    ["aimX", "Aim x mm", -80, 80, 1],
+    ["aimY", "Aim y mm", -110, 110, 1],
+    ["motion", "Motion", ["none", "hand shake", "approach", "orbit", "sweep across"]],
+    ["shake", "Shake mm", 0, 20, 0.5]
+  ]],
+  ["Booklet", [
+    ["gutterLift", "Gutter rise mm", 0, 25, 0.5],
+    ["gutterWidth", "Gutter width mm", 5, 60, 1],
+    ["bow", "Page bow mm", -10, 15, 0.5],
+    ["curl", "Edge curl mm", 0, 30, 0.5],
+    ["facingAngle", "Facing page up °", 0, 120, 1],
+    ["cover", "Loose sheet mm", 0, 90, 1]
+  ]],
+  ["Light & paper", [
+    ["light", "Lamp", 0, 3, 0.05],
+    ["lightElev", "Lamp height °", 10, 90, 1],
+    ["lightAz", "Lamp direction °", -180, 180, 1],
+    ["gloss", "Paper gloss", 0, 1, 0.01],
+    ["ambient", "Room light", 0, 2, 0.05],
+    ["phoneShadow", "Phone shadow on the page"]
+  ]],
+  ["Camera sensor", [
+    ["blur", "Focus blur px", 0, 6, 0.1],
+    ["noise", "Noise", 0, 0.4, 0.01],
+    ["exposure", "Exposure", 0.3, 2, 0.01],
+    ["contrast", "Contrast", 0.4, 1.6, 0.01],
+    ["smear", "Motion smear", 0, 0.9, 0.01]
+  ]],
+  ["Tracker (as on the AR page)", [
+    ["filterMinCF", "filterMinCF", 0.0001, 0.01, 0.0001],
+    ["filterBeta", "filterBeta", 0, 0.05, 0.0005],
+    ["warmup", "warmupTolerance", 0, 15, 1],
+    ["miss", "missTolerance", 0, 30, 1]
+  ]],
+  ["Show", [
+    ["showModel", "Tracked model"],
+    ["showGhost", "True model box"],
+    ["showOutline", "Page outlines"]
+  ]]
+];
+const REBUILD = new Set(["res", "filterMinCF", "filterBeta", "warmup", "miss"]);
+
+const SWEEPS = {
+  "tilt × distance": [["tilt", [0, 15, 30, 45, 60]], ["dist", [180, 260, 360, 500, 700]]],
+  "gutter rise × tilt": [["gutterLift", [0, 5, 10, 15, 20]], ["tilt", [0, 20, 40, 55]]],
+  "focus blur × distance": [["blur", [0, 1, 2, 3, 4]], ["dist", [200, 320, 500, 700]]],
+  "lamp × gloss": [["light", [0.3, 0.8, 1.5, 2.5]], ["gloss", [0, 0.4, 0.7, 0.95]]],
+  "loose sheet × walk around": [["cover", [0, 20, 40, 60]], ["azimuth", [-60, -30, 0, 30, 60]]],
+  "lens vfov × distance": [["vfov", [40, 45, 50, 60, 70]], ["dist", [200, 320, 500]]]
+};
+
+const panel = document.getElementById("panel");
+const inputs = {};
+
+function buildPanel() {
+  for (const [title, rows] of CONTROLS) {
+    const h = document.createElement("h2");
+    h.textContent = title;
+    panel.append(h);
+    for (const [key, label, a, b, step] of rows) {
+      const row = document.createElement("div");
+      row.className = "row";
+      if (Array.isArray(a)) {
+        row.innerHTML = `<label>${label}</label><select>${a.map(v => `<option>${v}</option>`).join("")}</select>`;
+        const sel = row.querySelector("select");
+        sel.value = S[key];
+        sel.onchange = () => setParam(key, sel.value);
+        inputs[key] = sel;
+      } else if (a === undefined) {
+        row.className = "row check";
+        row.innerHTML = `<label><input type="checkbox"> ${label}</label>`;
+        const box = row.querySelector("input");
+        box.checked = S[key];
+        box.onchange = () => setParam(key, box.checked);
+        inputs[key] = box;
+      } else {
+        row.innerHTML = `<label>${label}</label><input type="range" min="${a}" max="${b}" step="${step}"><output></output>`;
+        const range = row.querySelector("input"), out = row.querySelector("output");
+        range.value = S[key];
+        out.textContent = S[key];
+        range.oninput = () => { out.textContent = range.value; setParam(key, Number(range.value)); };
+        inputs[key] = range;
+      }
+      panel.append(row);
+    }
+    if (title === "Input") {
+      const row = document.createElement("div");
+      row.className = "row check src-only";
+      row.id = "fileRow";
+      row.innerHTML = `<input type="file" accept="video/*">`;
+      row.querySelector("input").onchange = e => openVideoFile(e.target.files[0]);
+      panel.append(row);
+    }
+  }
+  const h = document.createElement("h2");
+  h.textContent = "Sweep test";
+  panel.append(h);
+  const row = document.createElement("div");
+  row.className = "row";
+  row.innerHTML = `<label>Vary</label><select>${Object.keys(SWEEPS).map(k => `<option>${k}</option>`).join("")}</select>`;
+  panel.append(row);
+  const btns = document.createElement("div");
+  btns.className = "btns";
+  btns.innerHTML = `<button class="go" id="sweep">Run sweep</button><button id="reset">Re-detect</button><button id="defaults">Defaults</button>`;
+  panel.append(btns);
+  const note = document.createElement("p");
+  note.className = "key";
+  note.textContent = "Each cell restarts detection, waits 2.5 s, and scores: locked or not, time to lock, and how far the page outline is off in pixels.";
+  panel.append(note);
+  btns.querySelector("#sweep").onclick = () => runSweep(row.querySelector("select").value);
+  btns.querySelector("#reset").onclick = () => resetTracking();
+  const start = { ...S };
+  btns.querySelector("#defaults").onclick = () => setParams(start);
+}
+
+function syncInputs() {
+  for (const [key, el] of Object.entries(inputs)) {
+    if (el.type === "checkbox") el.checked = S[key];
+    else el.value = S[key];
+    if (el.nextElementSibling && el.nextElementSibling.tagName === "OUTPUT") el.nextElementSibling.textContent = S[key];
+  }
+  document.getElementById("fileRow").style.display = S.source === "video file" ? "grid" : "none";
+}
+
+function setParam(key, value) { setParams({ [key]: value }); }
+
+function setParams(values) {
+  let rebuild = false, rebuildScene = false, source = false;
+  for (const [key, value] of Object.entries(values)) {
+    if (S[key] === value) continue;
+    S[key] = value;
+    if (REBUILD.has(key)) rebuild = true;
+    if (key === "page") rebuildScene = true;
+    if (key === "source") source = true;
+  }
+  syncInputs();
+  if (rebuildScene) buildBook();
+  if (source) switchSource();
+  if (rebuild) return startTracker();
+  return Promise.resolve();
+}
+
+// ---------- simulated world: the open booklet on a table, in mm; z points out of the page ----------
+
+const size = () => S.res.split("x").map(Number);
+const camCanvas = document.getElementById("cam");
+const camCtx = camCanvas.getContext("2d", { willReadFrequently: true });
+const simCanvas = document.createElement("canvas");
+const simRenderer = new THREE.WebGLRenderer({ canvas: simCanvas, antialias: true, preserveDrawingBuffer: true });
+simRenderer.outputColorSpace = THREE.SRGBColorSpace;
+const world = new THREE.Scene();
+world.background = new THREE.Color(0x6f6a62);
+const simCam = new THREE.PerspectiveCamera(45, 4 / 3, 5, 5000);
+
+const textureLoader = new THREE.TextureLoader();
+const textures = {};
+function pageTexture(num) {
+  if (!textures[num]) {
+    const t = textureLoader.load(`pages/p${num}.jpg`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = simRenderer.capabilities.getMaxAnisotropy();
+    textures[num] = t;
+  }
+  return textures[num];
+}
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.9);
+const lamp = new THREE.DirectionalLight(0xfff4e6, 1.2);
+world.add(hemi, lamp, lamp.target);
+
+const table = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0x7d746a, roughness: 0.95 }));
+table.position.z = -0.6;
+world.add(table);
+
+const paperMaterials = [];
+function paperMaterial(num) {
+  const m = new THREE.MeshStandardMaterial({ map: pageTexture(num), roughness: 0.9, metalness: 0 });
+  paperMaterials.push(m);
+  return m;
+}
+
+// height of a page above the table at distance s from the spine and height y from the page middle
+function pageHeight(s) {
+  const g = s / S.gutterWidth;
+  let z = S.gutterLift * g * Math.exp(1 - g);
+  z += S.bow * Math.sin(Math.PI * s / PAGE_W);
+  const c = Math.max(0, (s - (PAGE_W - 30)) / 30);
+  z += S.curl * c * c;
+  return z;
+}
+
+function bentPage(num, side, lift = 0) {
+  const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 72, 8);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const s = pos.getX(i) + PAGE_W / 2;
+    const x = side === "right" ? s : -PAGE_W + s;
+    const fromSpine = side === "right" ? s : PAGE_W - s;
+    pos.setXYZ(i, x, pos.getY(i), pageHeight(fromSpine) + lift);
+  }
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, paperMaterial(num));
+}
+
+const book = new THREE.Group();
+world.add(book);
+let targetMesh = null;
+
+function buildBook() {
+  book.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  book.clear();
+  paperMaterials.length = 0;
+  const p = PAGES[S.page];
+  const facingSide = p.side === "right" ? "left" : "right";
+  targetMesh = bentPage(S.page, p.side);
+  book.add(targetMesh);
+  const facing = bentPage(p.facing, facingSide);
+  const hinge = new THREE.Group();
+  hinge.add(facing);
+  hinge.rotation.y = (facingSide === "left" ? 1 : -1) * THREE.MathUtils.degToRad(S.facingAngle);
+  book.add(hinge);
+  if (S.cover > 0) {
+    const geo = new THREE.PlaneGeometry(S.cover, PAGE_H, 24, 4);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const s = pos.getX(i) + S.cover / 2;
+      pos.setXYZ(i, p.side === "right" ? s : -s, pos.getY(i), pageHeight(s) + 0.4 + 0.08 * s);
+    }
+    geo.computeVertexNormals();
+    const tex = pageTexture(p.facing).clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(S.cover / PAGE_W, 1);
+    tex.offset.set(facingSide === "left" ? 1 - S.cover / PAGE_W : 0, 0);
+    const sheet = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide }));
+    book.add(sheet);
+  }
+  // the other pages stacked under the open spread
+  const block = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W * 2 + 2, PAGE_H + 1, 0.6), new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 1 }));
+  block.position.z = -0.32;
+  book.add(block);
+  lastBook = bookKey();
+}
+const bookKey = () => [S.page, S.gutterLift, S.gutterWidth, S.bow, S.curl, S.facingAngle, S.cover].join();
+let lastBook = "";
+
+const shadowTex = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  grad.addColorStop(0, "rgba(0,0,0,0.55)");
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const phoneShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+world.add(phoneShadow);
+
+function targetFrame() {
+  const p = PAGES[S.page];
+  return { x0: p.side === "right" ? 0 : -PAGE_W, side: p.side };
+}
+
+function placeCamera(t) {
+  const { x0 } = targetFrame();
+  let dist = S.dist, tilt = S.tilt, az = S.azimuth, roll = S.roll, ax = S.aimX, ay = S.aimY;
+  const wob = (f, k) => Math.sin(t * f + k) + 0.5 * Math.sin(t * f * 2.3 + k * 1.7);
+  if (S.motion === "hand shake") {
+    ax += S.shake * wob(1.3, 0); ay += S.shake * wob(1.1, 2); dist += S.shake * wob(0.9, 4);
+    tilt += S.shake * 0.3 * wob(1.7, 1); roll += S.shake * 0.3 * wob(1.5, 3);
+  } else if (S.motion === "approach") {
+    dist = S.dist + (700 - S.dist) * (0.5 + 0.5 * Math.cos(t * 0.6));
+  } else if (S.motion === "orbit") {
+    az = S.azimuth + 45 * Math.sin(t * 0.4);
+  } else if (S.motion === "sweep across") {
+    ax = S.aimX + 140 * Math.sin(t * 0.5);
+  }
+  const center = new THREE.Vector3(x0 + PAGE_W / 2 + ax, ay, 0);
+  const T = THREE.MathUtils.degToRad(tilt), A = THREE.MathUtils.degToRad(az);
+  simCam.position.set(center.x + dist * Math.sin(T) * Math.sin(A), center.y - dist * Math.sin(T) * Math.cos(A), dist * Math.cos(T));
+  simCam.up.set(-Math.sin(A), Math.cos(A), 0);
+  simCam.lookAt(center);
+  simCam.rotateZ(THREE.MathUtils.degToRad(roll));
+  const [w, h] = size();
+  simCam.fov = S.vfov;
+  simCam.aspect = w / h;
+  simCam.updateProjectionMatrix();
+  simCam.updateMatrixWorld();
+}
+
+function updateWorld() {
+  if (bookKey() !== lastBook) buildBook();
+  const E = THREE.MathUtils.degToRad(S.lightElev), A = THREE.MathUtils.degToRad(S.lightAz);
+  const { x0 } = targetFrame();
+  lamp.target.position.set(x0 + PAGE_W / 2, 0, 0);
+  lamp.position.set(x0 + PAGE_W / 2 + 800 * Math.cos(E) * Math.sin(A), -800 * Math.cos(E) * Math.cos(A), 800 * Math.sin(E));
+  lamp.intensity = S.light;
+  hemi.intensity = S.ambient;
+  for (const m of paperMaterials) m.roughness = 1 - 0.8 * S.gloss;
+  phoneShadow.visible = S.phoneShadow && S.source === "synthetic";
+  const toLamp = lamp.position.clone().sub(lamp.target.position).normalize();
+  const k = simCam.position.z / Math.max(0.2, toLamp.z);
+  phoneShadow.position.set(simCam.position.x - toLamp.x * k, simCam.position.y - toLamp.y * k, 2.5);
+  phoneShadow.scale.setScalar(150 + simCam.position.z * 0.25);
+  phoneShadow.material.opacity = Math.min(1, S.light / 1.5);
+}
+
+// ---------- the camera image the tracker sees ----------
+
+const noiseCanvas = document.createElement("canvas");
+noiseCanvas.width = noiseCanvas.height = 256;
+(() => {
+  const g = noiseCanvas.getContext("2d");
+  const img = g.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+})();
+const noisePattern = camCtx.createPattern(noiseCanvas, "repeat");
+
+let video = null;
+
+function drawCameraImage(source) {
+  const [w, h] = size();
+  camCtx.save();
+  camCtx.globalAlpha = 1 - S.smear;
+  camCtx.filter = `blur(${S.blur}px) brightness(${S.exposure}) contrast(${S.contrast})`;
+  if (source === simCanvas) camCtx.drawImage(simCanvas, 0, 0, w, h);
+  else {
+    const vw = source.videoWidth, vh = source.videoHeight;
+    const scale = Math.max(w / vw, h / vh);
+    camCtx.drawImage(source, (w - vw * scale) / 2, (h - vh * scale) / 2, vw * scale, vh * scale);
+  }
+  camCtx.restore();
+  if (S.noise > 0) {
+    camCtx.save();
+    camCtx.globalAlpha = S.noise;
+    camCtx.globalCompositeOperation = "overlay";
+    camCtx.translate(Math.random() * 256, Math.random() * 256);
+    camCtx.fillStyle = noisePattern;
+    camCtx.fillRect(-256, -256, w + 256, h + 256);
+    camCtx.restore();
+  }
+}
+
+async function switchSource() {
+  if (video) { video.pause(); if (video.srcObject) video.srcObject.getTracks().forEach(tr => tr.stop()); video = null; }
+  if (S.source === "webcam") {
+    video = document.createElement("video");
+    video.playsInline = true; video.muted = true;
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    await video.play();
+  }
+}
+
+function openVideoFile(file) {
+  if (!file) return;
+  video = document.createElement("video");
+  video.src = URL.createObjectURL(file);
+  video.loop = true; video.muted = true; video.playsInline = true;
+  video.play();
+}
+
+// ---------- the tracker: the same MindAR controller and settings as the AR page ----------
+
+const overlayCanvas = document.getElementById("overlay");
+const overlay = new THREE.WebGLRenderer({ canvas: overlayCanvas, alpha: true, antialias: true });
+overlay.outputColorSpace = THREE.SRGBColorSpace;
+overlay.autoClear = false;
+const arScene = new THREE.Scene();
+arScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(0.5, 1, 1.5);
+arScene.add(sun);
+const arCam = new THREE.Camera();
+const ghostScene = new THREE.Scene();
+const ghostCam = new THREE.PerspectiveCamera(45, 4 / 3, 1, 100000);
+
+const marksCanvas = document.getElementById("marks");
+const marks = marksCanvas.getContext("2d");
+
+let controller = null, dims = [], postMatrices = [], anchors = [], ghosts = [], models = {};
+const tracked = {};
+const frameLog = [];
+let detectStart = performance.now(), lockedAt = null, events = [];
+
+const MAX_POINTS = 400000, SH_C0 = 0.28209479177387814;
+
+function thinOut(geometry) {
+  const count = geometry.attributes.position.count;
+  if (geometry.index || count <= MAX_POINTS) return geometry;
+  const stride = Math.ceil(count / MAX_POINTS);
+  const thin = new THREE.BufferGeometry();
+  for (const name of Object.keys(geometry.attributes)) {
+    const src = geometry.attributes[name];
+    const out = new Float32Array(Math.ceil(count / stride) * src.itemSize);
+    for (let i = 0, j = 0; i < count; i += stride, j++) {
+      for (let k = 0; k < src.itemSize; k++) out[j * src.itemSize + k] = src.array[i * src.itemSize + k];
+    }
+    thin.setAttribute(name, new THREE.BufferAttribute(out, src.itemSize));
+  }
+  return thin;
+}
+
+async function loadModel(files) {
+  for (const url of files) {
+    try {
+      if (!url.endsWith(".ply")) return (await new GLTFLoader().loadAsync(url)).scene;
+      const loader = new PLYLoader();
+      loader.setCustomPropertyNameMapping({ f_dc: ["f_dc_0", "f_dc_1", "f_dc_2"] });
+      let geometry = await loader.loadAsync(url);
+      const dc = geometry.attributes.f_dc;
+      if (dc && dc.count > 0 && Number.isFinite(dc.array[0]) && !(geometry.attributes.color && geometry.attributes.color.count > 0)) {
+        const rgb = new Float32Array(dc.count * 3);
+        for (let i = 0; i < dc.count * 3; i++) rgb[i] = Math.min(1, Math.max(0, 0.5 + SH_C0 * dc.array[i]));
+        geometry.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+      }
+      geometry = thinOut(geometry);
+      const colour = geometry.attributes.color;
+      const hasColour = !!colour && colour.count === geometry.attributes.position.count;
+      if (!hasColour) geometry.deleteAttribute("color");
+      if (geometry.index) {
+        if (!geometry.attributes.normal) geometry.computeVertexNormals();
+        return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: hasColour, color: hasColour ? 0xffffff : 0xb9b4a8, roughness: 0.9, side: THREE.DoubleSide }));
+      }
+      geometry.computeBoundingBox();
+      const extent = geometry.boundingBox.getSize(new THREE.Vector3()).length();
+      return new THREE.Points(geometry, new THREE.PointsMaterial({ size: extent * 0.0025, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d }));
+    } catch (e) { console.warn("could not load", url, e); }
+  }
+  return null;
+}
+
+// same placement as fitModel() on the AR page, in anchor units (1 = target width)
+function fit(model, t) {
+  const inner = new THREE.Group();
+  inner.add(model);
+  const box = new THREE.Box3().setFromObject(inner);
+  const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  inner.position.sub(c);
+  inner.position.y += sz.y / 2;
+  const holder = new THREE.Group();
+  holder.add(inner);
+  holder.scale.setScalar(t.width / Math.max(sz.x, sz.z));
+  holder.rotation.x = Math.PI / 2;
+  holder.position.z = t.lift;
+  return holder;
+}
+
+function ghostBox(holder) {
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(holder);
+  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(...box.getSize(new THREE.Vector3()).toArray())),
+    new THREE.LineBasicMaterial({ color: 0x2f9a6d, transparent: true, opacity: 0.85 }));
+  lines.position.copy(box.getCenter(new THREE.Vector3()));
+  return lines;
+}
+
+async function loadAllModels() {
+  for (const [num, t] of Object.entries(PAGES)) {
+    const model = await loadModel(t.files);
+    models[num] = model ? fit(model, t) : null;
+  }
+}
+
+async function startTracker() {
+  if (controller) { controller.stopProcessVideo(); await new Promise(r => setTimeout(r, 120)); controller.dispose(); }
+  const [w, h] = size();
+  for (const c of [camCanvas, overlayCanvas, marksCanvas]) { c.width = w; c.height = h; }
+  overlay.setSize(w, h, false);
+  simRenderer.setSize(w, h, false);
+  controller = new Controller({
+    inputWidth: w, inputHeight: h, maxTrack: 1,
+    filterMinCF: S.filterMinCF, filterBeta: S.filterBeta, warmupTolerance: S.warmup, missTolerance: S.miss,
+    onUpdate: onTracker
+  });
+  ({ dimensions: dims } = await controller.addImageTargets("../targets.mind"));
+  arCam.projectionMatrix.fromArray(controller.getProjectionMatrix());
+  arCam.projectionMatrixInverse.copy(arCam.projectionMatrix).invert();
+  postMatrices = dims.map(([mw, mh]) => new THREE.Matrix4().compose(new THREE.Vector3(mw / 2, mh / 2, 0), new THREE.Quaternion(), new THREE.Vector3(mw, mw, mw)));
+  for (const a of anchors) arScene.remove(a);
+  for (const g of ghosts) ghostScene.remove(g);
+  anchors = []; ghosts = [];
+  for (const [num, t] of Object.entries(PAGES)) {
+    const anchor = new THREE.Group();
+    anchor.matrixAutoUpdate = false;
+    anchor.visible = false;
+    if (models[num]) anchor.add(models[num]);
+    arScene.add(anchor);
+    anchors[t.index] = anchor;
+    const ghost = new THREE.Group();
+    ghost.matrixAutoUpdate = false;
+    if (models[num]) ghost.add(ghostBox(models[num]));
+    ghostScene.add(ghost);
+    ghosts[t.index] = ghost;
+  }
+  renderFrame(performance.now() / 1000);
+  controller.dummyRun(camCanvas);
+  resetTracking();
+}
+
+function resetTracking() {
+  if (!controller) return;
+  controller.stopProcessVideo();
+  setTimeout(() => {
+    for (const k of Object.keys(tracked)) delete tracked[k];
+    frameLog.length = 0;
+    events = [];
+    detectStart = performance.now();
+    lockedAt = null;
+    controller.processVideo(camCanvas);
+  }, 80);
+}
+
+const showing = new Set();
+function onTracker(e) {
+  if (e.type === "updateMatrix") {
+    if (e.worldMatrix) {
+      if (!tracked[e.targetIndex]) events.push({ t: performance.now() - detectStart, what: "found", index: e.targetIndex });
+      tracked[e.targetIndex] = e.worldMatrix;
+      showing.add(e.targetIndex);
+    } else {
+      delete tracked[e.targetIndex];
+      events.push({ t: performance.now() - detectStart, what: "lost", index: e.targetIndex });
+    }
+  }
+  if (e.type === "processDone") {
+    const want = PAGES[S.page].index;
+    const err = S.source === "synthetic" && tracked[want] ? outlineError(want) : null;
+    const wrong = Object.keys(tracked).map(Number).filter(i => i !== want);
+    if (tracked[want] && lockedAt === null) lockedAt = performance.now() - detectStart;
+    frameLog.push({ t: performance.now(), locked: !!tracked[want], wrong: wrong.length > 0, err, center: err ? err.center : null });
+    if (frameLog.length > 300) frameLog.shift();
+    showing.clear();
+  }
+}
+
+// ---------- truth vs tracker ----------
+
+const v3 = new THREE.Vector3();
+function project(cameraSpace, fovDeg) {
+  const [w, h] = size();
+  const f = (h / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
+  return [w / 2 + f * cameraSpace.x / -cameraSpace.z, h / 2 - f * cameraSpace.y / -cameraSpace.z];
+}
+
+function trueCorners() {
+  const { x0, side } = targetFrame();
+  const pts = [[0, -PAGE_H / 2], [PAGE_W, -PAGE_H / 2], [PAGE_W, PAGE_H / 2], [0, PAGE_H / 2], [PAGE_W / 2, 0]];
+  return pts.map(([s, y]) => {
+    const fromSpine = side === "right" ? s : PAGE_W - s;
+    v3.set(x0 + s, y, pageHeight(fromSpine)).applyMatrix4(simCam.matrixWorldInverse);
+    return project(v3, simCam.fov);
+  });
+}
+
+function trackedCorners(index) {
+  const [mw, mh] = dims[index];
+  const m = new THREE.Matrix4().fromArray(tracked[index]);
+  return [[0, 0], [mw, 0], [mw, mh], [0, mh], [mw / 2, mh / 2]].map(([x, y]) => project(v3.set(x, y, 0).applyMatrix4(m), 45));
+}
+
+function outlineError(index) {
+  const a = trueCorners(), b = trackedCorners(index);
+  let sum = 0;
+  for (let i = 0; i < 4; i++) sum += Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]);
+  return { px: sum / 4, center: b[4] };
+}
+
+// truth as a MindAR world matrix: marker pixels, origin at the page's bottom-left corner, camera space
+function trueWorldMatrix(index) {
+  const { x0 } = targetFrame();
+  const mmPerPx = PAGE_W / dims[index][0];
+  return new THREE.Matrix4().multiplyMatrices(simCam.matrixWorldInverse,
+    new THREE.Matrix4().makeTranslation(x0, -PAGE_H / 2, 0).multiply(new THREE.Matrix4().makeScale(mmPerPx, mmPerPx, mmPerPx)));
+}
+
+function drawMarks() {
+  const [w, h] = size();
+  marks.clearRect(0, 0, w, h);
+  if (!S.showOutline) return;
+  const poly = (pts, colour, dash) => {
+    marks.strokeStyle = colour; marks.lineWidth = Math.max(1.5, w / 400); marks.setLineDash(dash);
+    marks.beginPath(); pts.slice(0, 4).forEach(([x, y], i) => i ? marks.lineTo(x, y) : marks.moveTo(x, y)); marks.closePath(); marks.stroke();
+  };
+  if (S.source === "synthetic") poly(trueCorners(), "#3FBF8A", [8, 6]);
+  const want = PAGES[S.page].index;
+  for (const i of Object.keys(tracked).map(Number)) poly(trackedCorners(i), i === want ? "#D9A441" : "#D0563A", []);
+}
+
+// ---------- outside view ----------
+
+const outsideCanvas = document.getElementById("outside");
+const outside = new THREE.WebGLRenderer({ canvas: outsideCanvas, antialias: true });
+outside.outputColorSpace = THREE.SRGBColorSpace;
+const outsideCam = new THREE.PerspectiveCamera(40, outsideCanvas.width / outsideCanvas.height, 5, 8000);
+const phone = new THREE.Group();
+const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(75, 155, 8), new THREE.MeshStandardMaterial({ color: 0x111a20, roughness: 0.5 }));
+phoneBody.position.z = 6;
+const frustumCam = new THREE.PerspectiveCamera(45, 4 / 3, 1, 80);
+const frustum = new THREE.CameraHelper(frustumCam);
+phone.add(phoneBody);
+world.add(phone);
+world.add(frustum);
+
+function renderOutside() {
+  phone.position.copy(simCam.position);
+  phone.quaternion.copy(simCam.quaternion);
+  const [w, h] = size();
+  phoneBody.rotation.z = w > h ? Math.PI / 2 : 0;
+  frustumCam.position.copy(simCam.position);
+  frustumCam.quaternion.copy(simCam.quaternion);
+  frustumCam.fov = simCam.fov; frustumCam.aspect = simCam.aspect; frustumCam.far = Math.max(80, simCam.position.z * 0.9);
+  frustumCam.updateProjectionMatrix(); frustumCam.updateMatrixWorld();
+  frustum.update();
+  const { x0 } = targetFrame();
+  outsideCam.position.set(x0 + PAGE_W / 2 + 420, -620, 520);
+  outsideCam.up.set(0, 0, 1);
+  outsideCam.lookAt(x0 + PAGE_W / 2, 0, 60);
+  phone.visible = frustum.visible = true;
+  phoneShadow.visible = false;
+  outside.render(world, outsideCam);
+  phone.visible = frustum.visible = false;
+}
+
+// ---------- stats ----------
+
+const stateEl = document.getElementById("state");
+const statsEl = document.getElementById("stats");
+function stats() {
+  const now = performance.now();
+  const recent = frameLog.filter(f => now - f.t < 2000);
+  const fps = recent.length / 2;
+  const lockRate = recent.length ? recent.filter(f => f.locked).length / recent.length : 0;
+  const errs = recent.filter(f => f.err).map(f => f.err.px);
+  const centres = recent.filter(f => f.center).map(f => f.center);
+  let jitter = null;
+  if (centres.length > 5) {
+    const mx = centres.reduce((a, c) => a + c[0], 0) / centres.length, my = centres.reduce((a, c) => a + c[1], 0) / centres.length;
+    jitter = Math.sqrt(centres.reduce((a, c) => a + (c[0] - mx) ** 2 + (c[1] - my) ** 2, 0) / centres.length);
+  }
+  const want = PAGES[S.page].index;
+  const wrong = recent.some(f => f.wrong);
+  return {
+    locked: !!tracked[want], wrongTarget: wrong, fps, lockRate,
+    timeToLock: lockedAt, outlineErrorPx: errs.length ? errs.reduce((a, b) => a + b) / errs.length : null,
+    jitterPx: S.motion === "none" ? jitter : null,
+    finds: events.filter(e => e.what === "found").length, losses: events.filter(e => e.what === "lost").length
+  };
+}
+
+function showStats() {
+  const s = stats();
+  const want = PAGES[S.page];
+  if (s.wrongTarget) stateEl.innerHTML = `<span class="bad">wrong page detected</span>`;
+  else if (s.locked) stateEl.innerHTML = `<span class="ok">tracking page ${S.page}</span>`;
+  else stateEl.innerHTML = `<span class="warn">searching…</span>`;
+  const f = (v, d = 1, unit = "") => v === null || v === undefined ? "–" : v.toFixed(d) + unit;
+  const rows = [
+    ["Tracker frames per second", f(s.fps, 0)],
+    ["Locked, last 2 s", f(s.lockRate * 100, 0, " %")],
+    ["Time to first lock", s.timeToLock === null ? "–" : f(s.timeToLock / 1000, 2, " s")],
+    ["Outline off by", f(s.outlineErrorPx, 1, " px")],
+    ["Jitter (standing still)", f(s.jitterPx, 2, " px")],
+    ["Found / lost events", `${s.finds} / ${s.losses}`],
+    ["Target in targets.mind", `#${want.index} (page ${S.page})`],
+    ["Input", `${S.res}, lens ${S.vfov}° vs 45° assumed`]
+  ];
+  statsEl.innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+}
+
+// ---------- frame loop ----------
+
+function renderFrame(t) {
+  if (S.source === "synthetic") {
+    placeCamera(t);
+    updateWorld();
+    simRenderer.render(world, simCam);
+    drawCameraImage(simCanvas);
+  } else if (video && video.readyState >= 2) {
+    drawCameraImage(video);
+  }
+  overlay.clear();
+  for (let i = 0; i < anchors.length; i++) {
+    const a = anchors[i];
+    if (!a) continue;
+    a.visible = S.showModel && !!tracked[i];
+    if (a.visible) a.matrix.fromArray(tracked[i]).multiply(postMatrices[i]);
+  }
+  overlay.render(arScene, arCam);
+  const want = PAGES[S.page].index;
+  if (S.source === "synthetic" && S.showGhost && dims.length) {
+    ghostCam.fov = simCam.fov; ghostCam.aspect = simCam.aspect; ghostCam.updateProjectionMatrix();
+    ghosts.forEach((g, i) => { g.visible = i === want; });
+    ghosts[want].matrix.copy(trueWorldMatrix(want)).multiply(postMatrices[want]);
+    overlay.render(ghostScene, ghostCam);
+  }
+  drawMarks();
+}
+
+let paused = false;
+function loop() {
+  if (!paused) renderFrame(performance.now() / 1000);
+  renderOutside();
+  requestAnimationFrame(loop);
+}
+
+// ---------- sweep ----------
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function runSweep(name) {
+  const [[xKey, xs], [yKey, ys]] = SWEEPS[name];
+  const before = { ...S };
+  await setParams({ motion: "none" });
+  const out = document.getElementById("sweepOut");
+  const results = [];
+  const label = k => CONTROLS.flatMap(c => c[1]).find(r => r[0] === k)[1];
+  const draw = () => {
+    let html = `<p class="cap">Sweep · ${name} · page ${S.page}</p><table><tr><th>${label(yKey)} ↓ / ${label(xKey)} →</th>${xs.map(x => `<th>${x}</th>`).join("")}</tr>`;
+    for (const y of ys) {
+      html += `<tr><th>${y}</th>`;
+      for (const x of xs) {
+        const r = results.find(r => r.x === x && r.y === y);
+        if (!r) { html += "<td></td>"; continue; }
+        const good = r.locked && !r.wrong && (r.err === null || r.err < 12);
+        const bg = r.wrong ? "#F3D5CC" : !r.locked ? "#EFE3CF" : good ? "#D6EAE2" : "#EFE3CF";
+        html += `<td style="background:${bg}">${r.wrong ? "wrong page" : r.locked ? "locked" : "no lock"}<small>${r.ttl === null ? "" : (r.ttl / 1000).toFixed(1) + " s · "}${r.err === null ? "" : r.err.toFixed(0) + " px off"}</small></td>`;
+      }
+      html += "</tr>";
+    }
+    out.innerHTML = html + `</table><p class="key">Green: locked within 2.5 s and the outline is less than 12 px off. Sand: no lock, or locked but misaligned. Red: the tracker picked another page.</p>`;
+  };
+  for (const y of ys) {
+    for (const x of xs) {
+      await setParams({ [xKey]: x, [yKey]: y });
+      resetTracking();
+      await wait(2600);
+      const s = stats();
+      results.push({ x, y, locked: s.locked, wrong: s.wrongTarget, ttl: s.timeToLock, err: s.outlineErrorPx });
+      draw();
+    }
+  }
+  await setParams(before);
+  resetTracking();
+  window.SIM.lastSweep = { name, xKey, yKey, results };
+  return results;
+}
+
+window.SIM = { S, setParams, stats, runSweep, resetTracking, pause: v => { paused = v; } };
+
+buildPanel();
+syncInputs();
+buildBook();
+stateEl.textContent = "loading models…";
+await loadAllModels();
+await startTracker();
+loop();
+setInterval(showStats, 250);
+</script>
+</body>
+</html>
