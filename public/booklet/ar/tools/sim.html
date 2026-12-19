@@ -546,7 +546,7 @@ async function loadModel(files) {
     } catch (e) {
       let status = "";
       try { const r = await fetch(url, { method: "HEAD" }); status = r.ok ? `HTTP ${r.status}, file is there but could not be read` : `HTTP ${r.status}`; } catch (f) { status = "no response"; }
-      modelProblems.push(`${new URL(url, location.href).pathname}: ${status}. ${e.message || e}`);
+      modelProblems.push(`${url}: ${status}. ${e.message || e}`);
       console.warn("could not load", url, e);
     }
   }
@@ -871,9 +871,9 @@ async function runSweep(name) {
 
 window.SIM = { S, setParams, stats, runSweep, resetTracking, pause: v => { paused = v; } };
 
-if (location.protocol === "file:") {
+if (!/^https?:$/.test(location.protocol)) {
   document.getElementById("state").innerHTML = '<span class="bad">Open this through a web server: in booklet/ar-page run <code>python3 -m http.server 8000</code>, then go to http://localhost:8000/tools/sim.html</span>';
-  throw new Error("served from file://");
+  throw new Error("not served over http");
 }
 buildPanel();
 syncInputs();
