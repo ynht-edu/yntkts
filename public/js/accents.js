@@ -244,23 +244,13 @@ export function startBackdrop(canvas, motif, place = { x: 0.32, y: 0.18 }, narro
   resize();
   addEventListener("resize", resize);
 
-  // the backdrop drifts slower than the page and leans toward the pointer
-  const pointer = { x: 0, y: 0 };
-  addEventListener("pointermove", (event) => {
-    pointer.x = event.clientX / innerWidth - 0.5;
-    pointer.y = event.clientY / innerHeight - 0.5;
-  });
-  const lean = { x: 0, y: 0 };
+  // the backdrop drifts slower than the page as it scrolls
   const unitsPerPixel = () => (2 * Math.tan(THREE.MathUtils.degToRad(20)) * 11) / innerHeight;
 
   const clock = new THREE.Clock();
   function frame() {
     update(reduceMotion ? 4 : clock.getElapsedTime() * 0.6);
-    lean.x += (pointer.x - lean.x) * 0.03;
-    lean.y += (pointer.y - lean.y) * 0.03;
-    camera.position.x = lean.x * 0.4;
-    camera.position.y = -lean.y * 0.25 - scrollY * unitsPerPixel() * 0.15;
-    camera.lookAt(0, camera.position.y, 0);
+    camera.position.y = -scrollY * unitsPerPixel() * 0.15;
     renderer.render(scene, camera);
     if (!reduceMotion) requestAnimationFrame(frame);
   }
