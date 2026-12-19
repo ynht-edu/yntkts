@@ -63,8 +63,8 @@ import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 // yaw and roll in degrees, the same turns the booklet AR page uses
 const MODELS = {
   module: { tab: "Module", what: "The perception module", files: ["models/module.glb"] },
-  harbor: { tab: "Harbor", what: "Harbor dive", files: ["models/harbor.ply"] },
-  wreck: { tab: "Shipwreck", what: "Shipwreck dive", files: ["models/shipwreck.ply"], yaw: 180, roll: 30 }
+  harbor: { tab: "Harbor", what: "Harbor dive", files: ["models/harbor.ply"], usdz: "models/harbor.usdz" },
+  wreck: { tab: "Shipwreck", what: "Shipwreck dive", files: ["models/shipwreck.ply"], usdz: "models/shipwreck.usdz", yaw: 180, roll: 30 }
 };
 const MAX_POINTS = 400000;
 const POINT_SIZE = 0.008;
@@ -203,7 +203,7 @@ resize();
 
 // ---------- placing it in the room ----------
 // Android Chrome: WebXR with hit-test, works for every model, point clouds included.
-// iPhone: no WebXR in Safari, so the module goes through Quick Look; scans need Android.
+// iPhone: no WebXR in Safari, so every model opens in Quick Look instead.
 
 let xrSupported = false;
 if (navigator.xr) navigator.xr.isSessionSupported("immersive-ar").then(ok => { xrSupported = ok; updatePlaceButton(); }).catch(() => {});
@@ -211,13 +211,25 @@ const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform 
 
 function updatePlaceButton() {
   if (xrSupported) { placeButton.disabled = false; note.textContent = "Point your phone at the floor, then tap to set it down."; return; }
-  if (isIOS && currentKey === "module") { placeButton.disabled = false; note.textContent = "Opens in Quick Look."; return; }
+  if (isIOS) { placeButton.disabled = false; note.textContent = "Opens in Quick Look, at real size."; return; }
   placeButton.disabled = true;
-  note.textContent = isIOS ? "On iPhone only the module can be placed in the room. The scans need Chrome on Android." : "Open this page on a phone to place it in the room.";
+  note.textContent = "Open this page on a phone to place it in the room.";
+}
+
+// the scans are prebuilt .usdz files (tools/make_usdz.py); the module goes through model-viewer
+function openUsdz(href) {
+  const link = document.createElement("a");
+  link.rel = "ar";
+  link.href = href + "#allowsContentScaling=0";
+  link.append(document.createElement("img"));
+  document.body.append(link);
+  link.click();
+  link.remove();
 }
 
 let quickLook = null;
 async function iosQuickLook() {
+  if (MODELS[currentKey].usdz) { openUsdz(MODELS[currentKey].usdz); return; }
   if (!quickLook) {
     quickLook = document.createElement("model-viewer");
     quickLook.setAttribute("src", MODELS.module.files[0]);
@@ -278,7 +290,7 @@ document.getElementById("xrexit").onclick = () => renderer.xr.getSession()?.end(
 placeButton.onclick = () => {
   if (!current) return;
   if (xrSupported) startXR().catch(() => { note.textContent = "The camera could not start for room view."; });
-  else if (isIOS && currentKey === "module") iosQuickLook();
+  else if (isIOS) iosQuickLook();
 };
 
 renderer.setAnimationLoop((t, xrFrame) => {
