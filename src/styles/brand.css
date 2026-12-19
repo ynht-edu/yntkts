@@ -44,9 +44,9 @@ h1 i, h2 i { color: var(--verdigris); }
 ::view-transition-new(backdrop) { animation: 600ms ease both fade-in; }
 ::view-transition-old(root) { animation: 350ms ease both fade-out; }
 ::view-transition-new(root) { animation: 450ms ease 150ms both rise-in; }
-@keyframes journey-out { to { transform: translateX(-100%); opacity: 0; } }
-@keyframes journey-in { from { transform: translateX(100%); opacity: 0; } }
+@keyframes journey-out { to { transform: translateX(-24%); opacity: 0; } }
+@keyframes journey-in { from { transform: translateX(24%); opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

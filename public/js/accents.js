@@ -40,7 +40,7 @@ export function drawJourney(svg, { label, stage = 0, next = null }) {
     const [x, y] = points[i];
     const delay = (i / points.length) * 2.6;
     out += `<path class="kf" style="animation-delay:${delay.toFixed(2)}s;transform-origin:${x}px ${y}px" d="M${x},${y}l-5,-9h10z" fill="#FAFAF7" stroke="#2F7D6D" stroke-width="1"/>`;
-    for (let j = 0; j < 1 + stage * 2 + (k % 3); j++) {
+    for (let j = 0; j < 1 + stage + (k % 2); j++) {
       const px = x + (nextRandom() - 0.5) * 44;
       const py = y - 10 - nextRandom() * (24 + stage * 6);
       const colour = ["#111A20", "#2F7D6D", "#2F7D6D", "#B08D57"][Math.floor(nextRandom() * 4)];
@@ -255,11 +255,11 @@ export function startBackdrop(canvas, motif, place = { x: 0.32, y: 0.18 }, narro
 
   const clock = new THREE.Clock();
   function frame() {
-    update(reduceMotion ? 4 : clock.getElapsedTime());
-    lean.x += (pointer.x - lean.x) * 0.05;
-    lean.y += (pointer.y - lean.y) * 0.05;
-    camera.position.x = lean.x * 1.2;
-    camera.position.y = -lean.y * 0.8 - scrollY * unitsPerPixel() * 0.35;
+    update(reduceMotion ? 4 : clock.getElapsedTime() * 0.6);
+    lean.x += (pointer.x - lean.x) * 0.03;
+    lean.y += (pointer.y - lean.y) * 0.03;
+    camera.position.x = lean.x * 0.4;
+    camera.position.y = -lean.y * 0.25 - scrollY * unitsPerPixel() * 0.15;
     camera.lookAt(0, camera.position.y, 0);
     renderer.render(scene, camera);
     if (!reduceMotion) requestAnimationFrame(frame);

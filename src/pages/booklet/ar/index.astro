@@ -20,18 +20,19 @@
 ::view-transition-new(backdrop) { animation: 600ms ease both fade-in; }
 ::view-transition-old(root) { animation: 350ms ease both fade-out; }
 ::view-transition-new(root) { animation: 450ms ease 150ms both rise-in; }
-@keyframes journey-out { to { transform: translateX(-100%); opacity: 0; } }
-@keyframes journey-in { from { transform: translateX(100%); opacity: 0; } }
+@keyframes journey-out { to { transform: translateX(-24%); opacity: 0; } }
+@keyframes journey-in { from { transform: translateX(24%); opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 @font-face{font-family:'CMU Serif';src:url(fonts/cmu-serif-500-roman.woff2) format('woff2');font-style:normal}
 @font-face{font-family:'CMU Serif';src:url(fonts/cmu-serif-500-italic.woff2) format('woff2');font-style:italic}
 html,body{margin:0;height:100%;overflow:hidden;background:#FAFAF7;font-family:'Plus Jakarta Sans',sans-serif;color:#111A20}
 #stage{position:fixed;inset:0}
 #intro{position:fixed;inset:0;z-index:5;background:#FAFAF7;overflow:hidden}
-#wire{position:absolute;inset:0;width:100%;height:100%}
+#wire{position:absolute;inset:0;width:100%;height:100%;opacity:.6;filter:saturate(.6)}
+.journey{filter:saturate(.7)}
 .col{position:relative;z-index:2;height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:32px 24px 26px;max-width:980px;margin:0 auto}
 .bar{display:flex;align-items:center}
 .brand,#intro a.brand{display:flex;gap:10px;align-items:center;margin:0;color:#111A20;text-decoration:none;font:800 16px 'Plus Jakarta Sans',sans-serif;letter-spacing:.02em;text-align:left}
@@ -240,11 +241,11 @@ function introScene() {
   addEventListener("pointermove", follow);
   (function loop() {
     if (!alive) return;
-    const t = reduce ? 0 : clock.getElapsedTime();
+    const t = reduce ? 0 : clock.getElapsedTime() * 0.6;
     group.rotation.y = t * 0.12;
-    lean.x += (pointer.x - lean.x) * 0.05;
-    lean.y += (pointer.y - lean.y) * 0.05;
-    camera.position.set(lean.x * 1.2, -lean.y * 0.8, 9);
+    lean.x += (pointer.x - lean.x) * 0.03;
+    lean.y += (pointer.y - lean.y) * 0.03;
+    camera.position.set(lean.x * 0.4, -lean.y * 0.25, 9);
     camera.lookAt(0, 0, 0);
     group.rotation.x = Math.sin(t * 0.2) * 0.12;
     const a = t * 0.6;
