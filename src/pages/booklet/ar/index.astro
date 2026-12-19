@@ -76,11 +76,11 @@ import { MindARThree } from "mindar-image-three";
 
 // target order matches the order the pages were compiled into targets.mind
 // files are tried in order: a .ply point cloud or mesh (COLMAP, OpenMVS, splat export) or a .glb
-// the .ply files are already upright (y up, ground at y = 0, metres)
+// the .ply files are already upright (y up, ground at y = 0, metres); yaw turns a model on the page, in degrees
 const targets = [
   { page: "03", files: ["models/module.glb"], width: 0.85, lift: 0.08 },
   { page: "13", files: ["models/harbor.ply", "models/harbor.glb"], width: 0.95, lift: 0.02 },
-  { page: "14", files: ["models/shipwreck.ply", "models/shipwreck.glb"], width: 0.9, lift: 0.02 }
+  { page: "14", files: ["models/shipwreck.ply", "models/shipwreck.glb"], width: 0.9, lift: 0.02, yaw: 180 }
 ];
 const MAX_POINTS = 400000;
 const SH_C0 = 0.28209479177387814;
@@ -147,6 +147,7 @@ async function loadAny(files) {
 async function fitModel(t) {
   const model = await loadAny(t.files);
   if (t.flipY) model.rotation.x = Math.PI;
+  if (t.yaw) model.rotation.y = THREE.MathUtils.degToRad(t.yaw);
   const inner = new THREE.Group();
   inner.add(model);
   const box = new THREE.Box3().setFromObject(inner);
