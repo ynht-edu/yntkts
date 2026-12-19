@@ -1,12 +1,30 @@
 ---
 import Base from "../layouts/Base.astro";
 import EntryList from "../components/EntryList.astro";
+import ModuleViewer from "../components/ModuleViewer.astro";
 import { entries } from "../data/entries";
+
+const art = `${import.meta.env.BASE_URL}art/`;
 ---
 <Base title="YNTKTS">
+  <div class="journey" aria-hidden="true" style={`background-image:url(${art}journey.svg)`}></div>
+
   <p class="label">Your next toolkit for 3D subsea reconstruction</p>
-  <h1>Every dive becomes <i>a model.</i></h1>
-  <p class="lead">A perception and navigation module that bolts onto an ROV, and the workstation software we develop to turn each dive into a metric 3D model archaeologists can measure.</p>
-  <h2 style="margin-top:48px">Inside</h2>
-  <EntryList entries={entries} />
+  <div class="hero">
+    <div>
+      <h1>Every dive becomes <i>a model.</i></h1>
+      <p class="lead">A perception and navigation module that bolts onto an underwater vehicle, and the workstation software we develop to turn each dive into a metric 3D model archaeologists can measure.</p>
+      <EntryList entries={entries} />
+    </div>
+    <ModuleViewer />
+  </div>
 </Base>
+
+<style>
+  .journey { height: 120px; margin: -32px -24px 8px; background-size: cover; background-position: center; opacity: .9; }
+  .hero { display: grid; gap: 24px; }
+  .hero :global(.entries) { margin-top: 28px; }
+  @media (min-width: 820px) {
+    .hero { grid-template-columns: 1fr 1.15fr; align-items: center; gap: 40px; }
+  }
+</style>

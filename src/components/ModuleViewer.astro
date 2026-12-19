@@ -1,0 +1,129 @@
+---
+const base = import.meta.env.BASE_URL;
+---
+<figure class="module">
+  <div class="stage">
+    <canvas id="module-canvas" data-model={`${base}booklet/ar/models/module.glb`}></canvas>
+    <p class="loading" id="module-loading">loading the module…</p>
+  </div>
+  <figcaption>
+    <span>The perception module, 77 cm across. Drag to turn it.</span>
+    <a href={`${base}booklet/ar/room.html`}>Put it in your room</a>
+  </figcaption>
+</figure>
+
+<script type="importmap" is:inline>
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/"
+} }
+</script>
+
+<script type="module" is:inline>
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const canvas = document.getElementById("module-canvas");
+const loading = document.getElementById("module-loading");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+} catch (error) {
+  loading.textContent = "This browser cannot show 3D.";
+}
+
+if (renderer) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 50);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 1.3));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(2, 4, 3);
+  scene.add(sun);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  controls.autoRotate = !reduceMotion;
+  controls.autoRotateSpeed = 0.8;
+  controls.minPolarAngle = 0.35;
+  controls.maxPolarAngle = 1.45;
+
+  const accents = new THREE.Group();
+  scene.add(accents);
+
+  function addAccents(radius) {
+    const ring = [];
+    for (let i = 0; i <= 128; i++) {
+      const angle = (i / 128) * Math.PI * 2;
+      ring.push(new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius));
+    }
+    const floor = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ring),
+      new THREE.LineBasicMaterial({ color: 0x2f7d6d, transparent: true, opacity: 0.45 })
+    );
+    accents.add(floor);
+
+    const orbit = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ring.map((p) => p.clone().multiplyScalar(1.25))),
+      new THREE.LineDashedMaterial({ color: 0xb08d57, dashSize: radius * 0.06, gapSize: radius * 0.05, transparent: true, opacity: 0.7 })
+    );
+    orbit.computeLineDistances();
+    orbit.rotation.set(0.35, 0, -0.2);
+    orbit.position.y = radius * 0.25;
+    accents.add(orbit);
+  }
+
+  function resize() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+
+  new GLTFLoader().load(
+    canvas.dataset.model,
+    (gltf) => {
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const centre = box.getCenter(new THREE.Vector3());
+      model.position.set(-centre.x, -box.min.y, -centre.z);
+      scene.add(model);
+
+      const size = box.getSize(new THREE.Vector3());
+      const radius = Math.hypot(size.x, size.z) / 2;
+      addAccents(radius * 1.05);
+      controls.target.set(0, size.y * 0.5, 0);
+      camera.position.set(radius * 2.1, radius * 1.4, radius * 2.6);
+      controls.update();
+      loading.remove();
+    },
+    undefined,
+    () => { loading.textContent = "The module model could not load."; }
+  );
+
+  renderer.setAnimationLoop(() => {
+    controls.update();
+    renderer.render(scene, camera);
+  });
+}
+</script>
+
+<style>
+  .module { margin: 8px 0 0; }
+  .stage { position: relative; aspect-ratio: 4 / 3; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+  canvas:active { cursor: grabbing; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font: italic 15px var(--serif-accent); color: var(--ink-soft); }
+  figcaption { display: flex; justify-content: space-between; gap: 16px; padding-top: 8px; font: italic 15px var(--serif-accent); color: var(--ink-soft); }
+  figcaption a { font-style: normal; font-variant-caps: small-caps; letter-spacing: .04em; white-space: nowrap; }
+</style>
