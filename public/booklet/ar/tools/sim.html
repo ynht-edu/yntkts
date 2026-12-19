@@ -83,8 +83,8 @@ const PAGE_W = 148, PAGE_H = 210;
 // target order in targets.mind; side = where the page sits in the open spread
 const PAGES = {
   "03": { index: 0, side: "right", facing: "02", files: ["../models/module.glb"], width: 0.85, lift: 0.08 },
-  "13": { index: 1, side: "right", facing: "12", files: ["../models/harbor.ply"], width: 0.95, lift: 0.02 },
-  "14": { index: 2, side: "left", facing: "15", files: ["../models/shipwreck.ply"], width: 0.9, lift: 0.02, yaw: 180 }
+  "13": { index: 1, side: "right", facing: "12", files: ["../models/harbor.ply"], width: 1.4, lift: 0.02 },
+  "14": { index: 2, side: "left", facing: "15", files: ["../models/shipwreck.ply"], width: 1.4, lift: 0.02, yaw: 180 }
 };
 
 const S = {
@@ -542,7 +542,7 @@ async function loadModel(files) {
       }
       geometry.computeBoundingBox();
       const extent = geometry.boundingBox.getSize(new THREE.Vector3()).length();
-      return new THREE.Points(geometry, new THREE.PointsMaterial({ size: extent * 0.0025, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d }));
+      return new THREE.Points(geometry, new THREE.PointsMaterial({ size: extent * 0.0045, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d }));
     } catch (e) {
       let status = "";
       try { const r = await fetch(url, { method: "HEAD" }); status = r.ok ? `HTTP ${r.status}, file is there but could not be read` : `HTTP ${r.status}`; } catch (f) { status = "no response"; }
