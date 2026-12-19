@@ -542,7 +542,7 @@ async function loadModel(files) {
       }
       geometry.computeBoundingBox();
       const extent = geometry.boundingBox.getSize(new THREE.Vector3()).length();
-      return new THREE.Points(geometry, new THREE.PointsMaterial({ size: extent * 0.0045, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d }));
+      return new THREE.Points(geometry, new THREE.PointsMaterial({ size: extent * 0.008, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d }));
     } catch (e) {
       let status = "";
       try { const r = await fetch(url, { method: "HEAD" }); status = r.ok ? `HTTP ${r.status}, file is there but could not be read` : `HTTP ${r.status}`; } catch (f) { status = "no response"; }

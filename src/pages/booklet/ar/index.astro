@@ -130,7 +130,7 @@ async function loadPly(url) {
   }
   geometry.computeBoundingBox();
   const extent = geometry.boundingBox.getSize(new THREE.Vector3()).length();
-  const material = new THREE.PointsMaterial({ size: extent * 0.0045, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d, sizeAttenuation: true });
+  const material = new THREE.PointsMaterial({ size: extent * 0.008, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d, sizeAttenuation: true });
   return new THREE.Points(geometry, material);
 }
 
