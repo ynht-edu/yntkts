@@ -1,11 +1,51 @@
 ---
 import Base from "../../layouts/Base.astro";
+
 const base = import.meta.env.BASE_URL;
+const arPages = ["03", "13", "14"];
+const number = (n: number) => String(n).padStart(2, "0");
+const spreads = [[1], ...Array.from({ length: 7 }, (_, k) => [2 + k * 2, 3 + k * 2]), [16]];
 ---
-<Base title="YNTKTS · booklet">
+<Base title="YNTKTS · booklet" description="The YNTKTS product booklet: the module, our software and two field dives.">
   <p class="label">Product booklet</p>
   <h1>The booklet, <i>in print and in 3D.</i></h1>
-  <p class="lead">Sixteen A5 pages on the module, the software and two field dives. Pages 03, 13 and 14 come alive when you hold your phone over them.</p>
-  <p><a href={`${base}booklet/yntkts-booklet-a5.pdf`}>Download the PDF</a> · <a href={`${base}booklet/ar/`}>Open the AR viewer</a></p>
-  <p class="note">The AR viewer needs camera access and works best in good light with the page flat.</p>
+  <p class="lead">Sixteen A5 pages on the module, the software we wrote and two field dives. Read it here, print it, or hold your phone over pages 03, 13 and 14.</p>
+  <div class="actions">
+    <a class="button" href={`${base}booklet/yntkts-booklet-a5.pdf`} download>Download PDF</a>
+    <a class="plain" href={`${base}booklet/ar/`}>Open the AR viewer</a>
+  </div>
+
+  <div class="spreads">
+    {spreads.map((spread) => (
+      <div class={spread.length === 1 ? "spread single" : "spread"}>
+        {spread.map((n) => (
+          <figure class="sheet">
+            <img src={`${base}booklet/pages/${number(n)}.webp`} alt={`Booklet page ${number(n)}`} loading={n > 3 ? "lazy" : "eager"} width="874" height="1240" />
+            <figcaption>
+              <span>{number(n)}</span>
+              {arPages.includes(number(n)) && <a href={`${base}booklet/ar/#p${number(n)}`}>view in AR</a>}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    ))}
+  </div>
 </Base>
+
+<style>
+  .actions { display: flex; gap: 20px; align-items: center; margin: 8px 0 48px; }
+  .button { background: var(--ink); color: var(--paper); text-decoration: none; font-weight: 700; padding: 12px 20px; }
+  .plain { font: italic 17px var(--serif-accent); }
+  .spreads { display: flex; flex-direction: column; gap: 40px; }
+  .spread { display: grid; grid-template-columns: 1fr 1fr; gap: 0; box-shadow: 0 1px 0 var(--rule); }
+  .spread.single { grid-template-columns: 1fr; max-width: 50%; margin-left: auto; }
+  .spread.single:first-child { margin-left: auto; }
+  .spread.single:last-child { margin-left: 0; }
+  .sheet { margin: 0; }
+  .sheet img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); background: #fff; }
+  figcaption { display: flex; justify-content: space-between; font: 14px var(--serif-accent); font-variant-caps: small-caps; color: var(--ink-soft); padding: 6px 2px 0; }
+  figcaption a { font-style: italic; font-variant-caps: normal; }
+  @media (max-width: 640px) {
+    .spread, .spread.single { grid-template-columns: 1fr; max-width: none; gap: 24px; margin: 0; }
+  }
+</style>
