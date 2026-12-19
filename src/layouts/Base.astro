@@ -21,6 +21,7 @@ const home = import.meta.env.BASE_URL;
     <header class="top">
       <a href={home} class="brand"><FaceLogo size={34} /><span>YNTKTS</span></a>
     </header>
+    <div class="journey" aria-hidden="true" style={`background-image:url(${home}art/journey.svg)`}></div>
     <slot />
     <footer class="foot">
       <span>YNTKTS · Tugas Akhir, Teknik Elektro ITB</span>
@@ -30,7 +31,8 @@ const home = import.meta.env.BASE_URL;
 </html>
 
 <style>
-  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 56px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .journey { height: 110px; margin: 0 -24px 24px; background-size: cover; background-position: center; opacity: .9; }
   .brand { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: .02em; }
   .foot { margin-top: 80px; border-top: 1px solid var(--rule); padding-top: 12px; font: 15px var(--serif-accent); font-variant-caps: small-caps; color: var(--ink-soft); }
 </style>

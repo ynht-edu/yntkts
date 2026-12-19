@@ -3,12 +3,8 @@ import Base from "../layouts/Base.astro";
 import EntryList from "../components/EntryList.astro";
 import ModuleViewer from "../components/ModuleViewer.astro";
 import { entries } from "../data/entries";
-
-const art = `${import.meta.env.BASE_URL}art/`;
 ---
 <Base title="YNTKTS">
-  <div class="journey" aria-hidden="true" style={`background-image:url(${art}journey.svg)`}></div>
-
   <p class="label">Your next toolkit for 3D subsea reconstruction</p>
   <div class="hero">
     <div>
@@ -21,7 +17,6 @@ const art = `${import.meta.env.BASE_URL}art/`;
 </Base>
 
 <style>
-  .journey { height: 120px; margin: -32px -24px 8px; background-size: cover; background-position: center; opacity: .9; }
   .hero { display: grid; gap: 24px; }
   .hero :global(.entries) { margin-top: 28px; }
   @media (min-width: 820px) {
