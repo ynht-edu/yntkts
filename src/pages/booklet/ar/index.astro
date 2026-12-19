@@ -80,7 +80,7 @@ import { MindARThree } from "mindar-image-three";
 const targets = [
   { page: "03", files: ["models/module.glb"], width: 0.85, lift: 0.08 },
   { page: "13", files: ["models/harbor.ply", "models/harbor.glb"], width: 1.4, lift: 0.02 },
-  { page: "14", files: ["models/shipwreck.ply", "models/shipwreck.glb"], width: 1.4, lift: 0.02, yaw: 180 }
+  { page: "14", files: ["models/shipwreck.ply", "models/shipwreck.glb"], width: 1.4, lift: 0.02, yaw: 180, roll: 30 }
 ];
 const MAX_POINTS = 400000;
 const SH_C0 = 0.28209479177387814;
@@ -147,6 +147,9 @@ async function loadAny(files) {
 async function fitModel(t) {
   const model = await loadAny(t.files);
   if (t.flipY) model.rotation.x = Math.PI;
+  // roll first, around the model's own long axis (x), then yaw around the vertical
+  model.rotation.order = "YXZ";
+  if (t.roll) model.rotation.x = THREE.MathUtils.degToRad(t.roll);
   if (t.yaw) model.rotation.y = THREE.MathUtils.degToRad(t.yaw);
   const inner = new THREE.Group();
   inner.add(model);

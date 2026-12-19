@@ -84,7 +84,7 @@ const PAGE_W = 148, PAGE_H = 210;
 const PAGES = {
   "03": { index: 0, side: "right", facing: "02", files: ["../models/module.glb"], width: 0.85, lift: 0.08 },
   "13": { index: 1, side: "right", facing: "12", files: ["../models/harbor.ply"], width: 1.4, lift: 0.02 },
-  "14": { index: 2, side: "left", facing: "15", files: ["../models/shipwreck.ply"], width: 1.4, lift: 0.02, yaw: 180 }
+  "14": { index: 2, side: "left", facing: "15", files: ["../models/shipwreck.ply"], width: 1.4, lift: 0.02, yaw: 180, roll: 30 }
 };
 
 const S = {
@@ -555,6 +555,8 @@ async function loadModel(files) {
 
 // same placement as fitModel() on the AR page, in anchor units (1 = target width)
 function fit(model, t) {
+  model.rotation.order = "YXZ";
+  if (t.roll) model.rotation.x = THREE.MathUtils.degToRad(t.roll);
   if (t.yaw) model.rotation.y = THREE.MathUtils.degToRad(t.yaw);
   const inner = new THREE.Group();
   inner.add(model);
