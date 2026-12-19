@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>YNTKTS · in your room</title>
+<title>YNTKTS · In your room</title>
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
 <style>
 @font-face{font-family:'CMU Serif';src:url(fonts/cmu-serif-500-roman.woff2) format('woff2');font-style:normal}
@@ -27,13 +27,14 @@ h1 i{color:#2F7D6D}
 .pick{display:flex;gap:22px;border-bottom:1px solid #D9D6CC;margin-bottom:12px}
 .pick button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 0;font:15px 'CMU Serif',serif;font-variant-caps:small-caps;letter-spacing:.04em;color:#4A5560;cursor:pointer}
 .pick button[aria-pressed=true]{color:#111A20;border-bottom-color:#2F7D6D}
-.stage{position:relative;flex:1;min-height:52vh;border:1px solid #D9D6CC;background:#F3F2EC}
+.stage{position:relative;flex:1;min-height:52vh;border-bottom:1px solid #D9D6CC}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .stage model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;--poster-color:transparent}
 .cap{display:flex;justify-content:space-between;gap:12px;font:italic 14px 'CMU Serif',serif;color:#4A5560;margin:8px 0 14px}
 #place{border:0;border-radius:0;background:#111A20;color:#FAFAF7;font:700 16px 'Plus Jakarta Sans',sans-serif;min-height:50px;width:100%;letter-spacing:.02em;cursor:pointer}
-#place:disabled{background:#8A8F93;cursor:default}
+#place:disabled{background:transparent;color:#4A5560;border:1px solid #D9D6CC;cursor:default}
 .note{font:italic 14px 'CMU Serif',serif;color:#4A5560;margin:10px 0 0;text-align:center}
+.foot{margin-top:80px;border-top:1px solid #D9D6CC;padding-top:12px;font:15px 'CMU Serif',serif;font-variant-caps:small-caps;color:#4A5560}
 a.back{display:block;margin-top:12px;color:#23655A;font:italic 14px 'CMU Serif',serif;text-align:center}
 #loading{position:absolute;left:0;right:0;top:50%;text-align:center;font:italic 15px 'CMU Serif',serif;color:#4A5560}
 #xrui{position:fixed;inset:0;display:none;pointer-events:none}
@@ -60,6 +61,7 @@ a.back{display:block;margin-top:12px;color:#23655A;font:italic 14px 'CMU Serif',
 <button id="place">Place it in your room</button>
 <p class="note" id="note"></p>
 <a class="back" href="./">or hold your phone over the booklet</a>
+<footer class="foot">YNTKTS · Tugas Akhir, Teknik Elektro ITB</footer>
 </div>
 <div id="xrui"><p id="xrhint">move your phone slowly over the floor</p><button id="xrexit">Done</button></div>
 <script type="module">
@@ -88,8 +90,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.xr.enabled = true;
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 1.3));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
 sun.position.set(1, 2, 1.5);
 scene.add(sun);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
