@@ -34,3 +34,19 @@ h2 { font-size: 34px; }
 h1 i, h2 i { color: var(--verdigris); }
 .lead { color: var(--ink-soft); font-size: 18px; max-width: 34em; }
 .note { font: italic 15px var(--serif-accent); color: var(--ink-soft); }
+@view-transition { navigation: auto; }
+.brand { view-transition-name: brand; }
+.journey { view-transition-name: journey; }
+.backdrop { view-transition-name: backdrop; }
+::view-transition-old(journey) { animation: 700ms ease-in both journey-out; }
+::view-transition-new(journey) { animation: 700ms ease-out both journey-in; }
+::view-transition-old(backdrop) { animation: 600ms ease both fade-out; }
+::view-transition-new(backdrop) { animation: 600ms ease both fade-in; }
+::view-transition-old(root) { animation: 350ms ease both fade-out; }
+::view-transition-new(root) { animation: 450ms ease 150ms both rise-in; }
+@keyframes journey-out { to { transform: translateX(-100%); opacity: 0; } }
+@keyframes journey-in { from { transform: translateX(100%); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

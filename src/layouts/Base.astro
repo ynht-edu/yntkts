@@ -2,7 +2,7 @@
 import "../styles/brand.css";
 import FaceLogo from "../components/FaceLogo.astro";
 
-const { title, description = "Your next toolkit for 3D subsea reconstruction." } = Astro.props;
+const { title, description = "Your next toolkit for 3D subsea reconstruction.", motif = "stereo", journey = { label: "kf 001 · launch", stage: 0 }, place = { x: 0.32, y: 0.18 } } = Astro.props;
 const home = import.meta.env.BASE_URL;
 ---
 <!DOCTYPE html>
@@ -15,24 +15,46 @@ const home = import.meta.env.BASE_URL;
   <link rel="icon" href={`${home}favicon.svg`} type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <script type="importmap" is:inline>
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/"
+  } }
+  </script>
 </head>
 <body>
+  <canvas class="backdrop" id="backdrop" aria-hidden="true"></canvas>
   <div class="page">
     <header class="top">
       <a href={home} class="brand"><FaceLogo size={34} /><span>YNTKTS</span></a>
     </header>
-    <div class="journey" aria-hidden="true" style={`background-image:url(${home}art/journey.svg)`}></div>
+    <svg class="journey" id="journey" aria-hidden="true" style={`background-image:url(${home}art/journey.svg)`}></svg>
     <slot />
     <footer class="foot">
       <span>YNTKTS · Tugas Akhir, Teknik Elektro ITB</span>
     </footer>
   </div>
+  <script type="module" is:inline define:vars={{ accents: `${home}js/accents.js`, motif, journey, place }}>
+    import(accents).then(({ drawJourney, startBackdrop }) => {
+      const line = document.getElementById("journey");
+      drawJourney(line, journey);
+      addEventListener("resize", () => drawJourney(line, journey));
+      startBackdrop(document.getElementById("backdrop"), motif, place);
+    });
+  </script>
 </body>
 </html>
 
 <style>
   .top { display: flex; justify-content: space-between; align-items: center; }
-  .journey { height: 110px; margin: 0 -24px 24px; background-size: cover; background-position: center; opacity: .9; }
+  .journey { display: block; width: calc(100% + 48px); height: 110px; margin: 0 -24px 24px; background-size: cover; background-position: center; overflow: visible; }
+  .backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .page { position: relative; z-index: 1; }
+  :global(.kf) { opacity: 0; animation: pop .5s ease forwards; }
+  :global(.bub) { opacity: 0; animation: rise 5s linear infinite; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: .85; transform: scale(1); } }
+  @keyframes rise { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .6; } 100% { opacity: 0; transform: translateY(-70px); } }
+  @media (prefers-reduced-motion: reduce) { :global(.kf), :global(.bub) { animation: none; opacity: .7; } }
   .brand { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: .02em; }
   .foot { margin-top: 80px; border-top: 1px solid var(--rule); padding-top: 12px; font: 15px var(--serif-accent); font-variant-caps: small-caps; color: var(--ink-soft); }
 </style>
