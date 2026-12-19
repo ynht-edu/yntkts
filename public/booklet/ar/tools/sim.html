@@ -500,6 +500,7 @@ const tracked = {};
 const frameLog = [];
 let detectStart = performance.now(), lockedAt = null, events = [];
 
+const modelProblems = [];
 const MAX_POINTS = 400000, SH_C0 = 0.28209479177387814;
 
 function thinOut(geometry) {
@@ -542,7 +543,12 @@ async function loadModel(files) {
       geometry.computeBoundingBox();
       const extent = geometry.boundingBox.getSize(new THREE.Vector3()).length();
       return new THREE.Points(geometry, new THREE.PointsMaterial({ size: extent * 0.0025, vertexColors: hasColour, color: hasColour ? 0xffffff : 0x2f7d6d }));
-    } catch (e) { console.warn("could not load", url, e); }
+    } catch (e) {
+      let status = "";
+      try { const r = await fetch(url, { method: "HEAD" }); status = r.ok ? `HTTP ${r.status}, file is there but could not be read` : `HTTP ${r.status}`; } catch (f) { status = "no response"; }
+      modelProblems.push(`${new URL(url, location.href).pathname}: ${status}. ${e.message || e}`);
+      console.warn("could not load", url, e);
+    }
   }
   return null;
 }
@@ -780,7 +786,8 @@ function showStats() {
     ["Jitter (standing still)", f(s.jitterPx, 2, " px")],
     ["Found / lost events", `${s.finds} / ${s.losses}`],
     ["Target in targets.mind", `#${want.index} (page ${S.page})`],
-    ["Input", `${S.res}, lens ${S.vfov}° vs 45° assumed`]
+    ["Input", `${S.res}, lens ${S.vfov}° vs 45° assumed`],
+    ["Models", modelProblems.length ? `<span class="bad">${modelProblems.join("<br>")}</span>` : "loaded"]
   ];
   statsEl.innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
 }
@@ -864,6 +871,10 @@ async function runSweep(name) {
 
 window.SIM = { S, setParams, stats, runSweep, resetTracking, pause: v => { paused = v; } };
 
+if (location.protocol === "file:") {
+  document.getElementById("state").innerHTML = '<span class="bad">Open this through a web server: in booklet/ar-page run <code>python3 -m http.server 8000</code>, then go to http://localhost:8000/tools/sim.html</span>';
+  throw new Error("served from file://");
+}
 buildPanel();
 syncInputs();
 buildBook();
