@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import EntryList from "../components/EntryList.astro";
+import { entries } from "../data/entries";
+---
+<Base title="YNTKTS">
+  <p class="label">Your next toolkit for 3D subsea reconstruction</p>
+  <h1>Every dive becomes <i>a model.</i></h1>
+  <p class="lead">A perception and navigation module that bolts onto an ROV, and the workstation software we wrote to turn each dive into a metric 3D model archaeologists can measure.</p>
+  <h2 style="margin-top:48px">Inside</h2>
+  <EntryList entries={entries} />
+</Base>

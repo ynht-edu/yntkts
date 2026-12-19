@@ -1,0 +1,36 @@
+@font-face { font-family: "CMU Serif"; src: url("../assets/fonts/cmu-serif-500-roman.woff2") format("woff2"); font-style: normal; }
+@font-face { font-family: "CMU Serif"; src: url("../assets/fonts/cmu-serif-500-italic.woff2") format("woff2"); font-style: italic; }
+
+:root {
+  --paper: #FAFAF7;
+  --ink: #111A20;
+  --ink-soft: #4A5560;
+  --rule: #D9D6CC;
+  --verdigris: #2F7D6D;
+  --verdigris-text: #23655A;
+  --brass: #B08D57;
+  --serif-display: "Instrument Serif", serif;
+  --serif-accent: "CMU Serif", serif;
+  --sans: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body { margin: 0; font: 16px/1.6 var(--sans); }
+a { color: var(--verdigris-text); }
+
+.page { max-width: 760px; margin: 0 auto; padding: 32px 24px 64px; }
+.label {
+  font: 17px var(--serif-accent);
+  font-variant-caps: small-caps;
+  letter-spacing: .04em;
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 6px;
+  margin: 0 0 18px;
+}
+h1, h2 { font-family: var(--serif-display); font-weight: 400; line-height: 1; margin: 0 0 16px; }
+h1 { font-size: clamp(44px, 8vw, 72px); }
+h2 { font-size: 34px; }
+h1 i, h2 i { color: var(--verdigris); }
+.lead { color: var(--ink-soft); font-size: 18px; max-width: 34em; }
+.note { font: italic 15px var(--serif-accent); color: var(--ink-soft); }

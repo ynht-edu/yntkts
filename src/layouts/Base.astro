@@ -1,0 +1,36 @@
+---
+import "../styles/brand.css";
+import FaceLogo from "../components/FaceLogo.astro";
+
+const { title, description = "Your next toolkit for 3D subsea reconstruction." } = Astro.props;
+const home = import.meta.env.BASE_URL;
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <link rel="icon" href={`${home}favicon.svg`} type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a href={home} class="brand"><FaceLogo size={34} /><span>YNTKTS</span></a>
+    </header>
+    <slot />
+    <footer class="foot">
+      <span>YNTKTS · Tugas Akhir, Teknik Elektro ITB</span>
+    </footer>
+  </div>
+</body>
+</html>
+
+<style>
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 56px; }
+  .brand { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: .02em; }
+  .foot { margin-top: 80px; border-top: 1px solid var(--rule); padding-top: 12px; font: 15px var(--serif-accent); font-variant-caps: small-caps; color: var(--ink-soft); }
+</style>

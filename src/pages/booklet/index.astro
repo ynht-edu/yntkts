@@ -1,0 +1,11 @@
+---
+import Base from "../../layouts/Base.astro";
+const base = import.meta.env.BASE_URL;
+---
+<Base title="YNTKTS · booklet">
+  <p class="label">Product booklet</p>
+  <h1>The booklet, <i>in print and in 3D.</i></h1>
+  <p class="lead">Sixteen A5 pages on the module, the software and two field dives. Pages 03, 13 and 14 come alive when you hold your phone over them.</p>
+  <p><a href={`${base}booklet/yntkts-booklet-a5.pdf`}>Download the PDF</a> · <a href={`${base}booklet/ar/`}>Open the AR viewer</a></p>
+  <p class="note">The AR viewer needs camera access and works best in good light with the page flat.</p>
+</Base>
