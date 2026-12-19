@@ -225,18 +225,27 @@ function introScene() {
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
-    const wide = W > H;
-    group.position.set(wide ? 4.3 : 1.5, wide ? 0.3 : 1.85, 0);
-    group.scale.setScalar(wide ? 0.85 : 0.62);
+    const twoColumns = W >= 820;
+    const visibleHeight = 2 * Math.tan(THREE.MathUtils.degToRad(20)) * 9;
+    const visibleWidth = visibleHeight * camera.aspect;
+    group.position.set(visibleWidth * (twoColumns ? 0.32 : 0.3), visibleHeight * (twoColumns ? 0.02 : 0.3), 0);
+    group.scale.setScalar(twoColumns ? Math.min(0.85, W / 1500) : 0.5);
   }
   resize();
   addEventListener("resize", resize);
   let alive = true;
   const clock = new THREE.Clock();
+  const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
+  const follow = (event) => { pointer.x = event.clientX / innerWidth - 0.5; pointer.y = event.clientY / innerHeight - 0.5; };
+  addEventListener("pointermove", follow);
   (function loop() {
     if (!alive) return;
     const t = reduce ? 0 : clock.getElapsedTime();
     group.rotation.y = t * 0.12;
+    lean.x += (pointer.x - lean.x) * 0.05;
+    lean.y += (pointer.y - lean.y) * 0.05;
+    camera.position.set(lean.x * 1.2, -lean.y * 0.8, 9);
+    camera.lookAt(0, 0, 0);
     group.rotation.x = Math.sin(t * 0.2) * 0.12;
     const a = t * 0.6;
     probe.position.set(Math.cos(a) * 3.0, 0, Math.sin(a) * 3.0);

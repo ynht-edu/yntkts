@@ -2,7 +2,7 @@
 import "../styles/brand.css";
 import FaceLogo from "../components/FaceLogo.astro";
 
-const { title, description = "Your next toolkit for 3D subsea reconstruction.", motif = "stereo", journey = { label: "kf 001 · launch", stage: 0 }, place = { x: 0.32, y: 0.18 } } = Astro.props;
+const { title, description = "Your next toolkit for 3D subsea reconstruction.", motif = "stereo", journey = { label: "kf 001 · launch", stage: 0 }, place = { x: 0.32, y: 0.18 }, narrow = { x: 0.25, y: 0.3 } } = Astro.props;
 const home = import.meta.env.BASE_URL;
 ---
 <!DOCTYPE html>
@@ -28,18 +28,19 @@ const home = import.meta.env.BASE_URL;
     <header class="top">
       <a href={home} class="brand"><FaceLogo size={34} /><span>YNTKTS</span></a>
     </header>
-    <svg class="journey" id="journey" aria-hidden="true" style={`background-image:url(${home}art/journey.svg)`}></svg>
+    <svg class="journey" id="journey" data-parallax="-0.3" aria-hidden="true" style={`background-image:url(${home}art/journey.svg)`}></svg>
     <slot />
     <footer class="foot">
       <span>YNTKTS · Tugas Akhir, Teknik Elektro ITB</span>
     </footer>
   </div>
-  <script type="module" is:inline define:vars={{ accents: `${home}js/accents.js`, motif, journey, place }}>
-    import(accents).then(({ drawJourney, startBackdrop }) => {
+  <script type="module" is:inline define:vars={{ accents: `${home}js/accents.js`, motif, journey, place, narrow }}>
+    import(accents).then(({ drawJourney, startBackdrop, startParallax }) => {
       const line = document.getElementById("journey");
       drawJourney(line, journey);
       addEventListener("resize", () => drawJourney(line, journey));
-      startBackdrop(document.getElementById("backdrop"), motif, place);
+      startBackdrop(document.getElementById("backdrop"), motif, place, narrow);
+      startParallax();
     });
   </script>
 </body>

@@ -6,7 +6,7 @@ const arPages = ["03", "13", "14"];
 const number = (n: number) => String(n).padStart(2, "0");
 const spreads = [[1], ...Array.from({ length: 7 }, (_, k) => [2 + k * 2, 3 + k * 2]), [16]];
 ---
-<Base title="YNTKTS · Product booklet" motif="tetra" journey={{ label: "kf 058 · read", stage: 1, next: { text: "see it in AR", href: `${base}booklet/ar/` } }} place={{ x: 0.38, y: 0.05 }} description="The YNTKTS product booklet: the module, our software and two field dives.">
+<Base title="YNTKTS · Product booklet" motif="tetra" journey={{ label: "kf 058 · read", stage: 1, next: { text: "see it in AR", href: `${base}booklet/ar/` } }} place={{ x: 0.38, y: 0.05 }} narrow={{ x: 0.34, y: 0.34 }} description="The YNTKTS product booklet: the module, our software and two field dives.">
   <p class="label">Product booklet</p>
   <h1>The booklet, <i>in print and in 3D.</i></h1>
   <p class="lead">Sixteen A5 pages on the module, the software we develop and two field dives. Read it here, print it, or hold your phone over pages 03, 13 and 14.</p>

@@ -209,7 +209,9 @@ function ringsMotif(group, teal, brass) {
 
 const MOTIFS = { stereo: stereoMotif, tetra: tetraMotif, rings: ringsMotif };
 
-export function startBackdrop(canvas, motif, place = { x: 0.32, y: 0.18 }) {
+// place: where the motif sits on a two-column layout; narrow: where it sits once the page is one column.
+// Both are fractions of the visible width and height, measured from the centre.
+export function startBackdrop(canvas, motif, place = { x: 0.32, y: 0.18 }, narrow = { x: 0.25, y: 0.3 }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -234,18 +236,53 @@ export function startBackdrop(canvas, motif, place = { x: 0.32, y: 0.18 }) {
     camera.updateProjectionMatrix();
     const visibleHeight = 2 * Math.tan(THREE.MathUtils.degToRad(20)) * 11;
     const visibleWidth = visibleHeight * camera.aspect;
-    const wide = width > height;
-    group.position.set(wide ? visibleWidth * place.x : visibleWidth * 0.25, wide ? visibleHeight * place.y : visibleHeight * 0.3, 0);
-    group.scale.setScalar(wide ? 1 : 0.6);
+    const twoColumns = width >= 820;
+    const spot = twoColumns ? place : narrow;
+    group.position.set(visibleWidth * spot.x, visibleHeight * spot.y, 0);
+    group.scale.setScalar(Math.min(1, Math.max(0.55, width / 1280)));
   }
   resize();
   addEventListener("resize", resize);
 
+  // the backdrop drifts slower than the page and leans toward the pointer
+  const pointer = { x: 0, y: 0 };
+  addEventListener("pointermove", (event) => {
+    pointer.x = event.clientX / innerWidth - 0.5;
+    pointer.y = event.clientY / innerHeight - 0.5;
+  });
+  const lean = { x: 0, y: 0 };
+  const unitsPerPixel = () => (2 * Math.tan(THREE.MathUtils.degToRad(20)) * 11) / innerHeight;
+
   const clock = new THREE.Clock();
   function frame() {
     update(reduceMotion ? 4 : clock.getElapsedTime());
+    lean.x += (pointer.x - lean.x) * 0.05;
+    lean.y += (pointer.y - lean.y) * 0.05;
+    camera.position.x = lean.x * 1.2;
+    camera.position.y = -lean.y * 0.8 - scrollY * unitsPerPixel() * 0.35;
+    camera.lookAt(0, camera.position.y, 0);
     renderer.render(scene, camera);
     if (!reduceMotion) requestAnimationFrame(frame);
   }
   frame();
+}
+
+// elements marked data-parallax="0.2" move against the scroll by that share of it
+export function startParallax() {
+  if (reduceMotion) return;
+  const items = [...document.querySelectorAll("[data-parallax]")];
+  let pending = false;
+  function apply() {
+    pending = false;
+    for (const item of items) {
+      item.style.translate = `0 ${(scrollY * Number(item.dataset.parallax)).toFixed(1)}px`;
+    }
+  }
+  addEventListener("scroll", () => {
+    if (!pending) {
+      pending = true;
+      requestAnimationFrame(apply);
+    }
+  }, { passive: true });
+  apply();
 }
