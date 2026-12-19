@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YNTKTS · compile AR targets</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#111A20;background:#FAFAF7}
+h1{font-weight:500;font-size:22px;border-bottom:1px solid #111A20;padding-bottom:6px}
+ol{padding-left:20px}
+button{background:#111A20;color:#FAFAF7;border:0;padding:12px 18px;font-size:15px;margin-top:12px}
+#log{font-family:monospace;margin-top:14px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Compile AR targets</h1>
+<ol>
+<li>Export pages 03, 13 and 14 of the booklet as PNG (about 120 dpi), e.g. <code>pdftoppm -r 120 -f 3 -l 3 -png booklet.pdf p03</code>.</li>
+<li>Pick them below <b>in this order: 03, 13, 14</b>. The order must match the targets list in index.html.</li>
+<li>Press Compile, wait (about half a minute), then save <code>targets.mind</code> next to index.html.</li>
+</ol>
+<input id="files" type="file" accept="image/png,image/jpeg" multiple>
+<br><button id="go">Compile</button>
+<div id="log"></div>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js"></script>
+<script>
+const log = text => { document.getElementById("log").textContent = text; };
+const load = file => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = URL.createObjectURL(file);
+});
+document.getElementById("go").onclick = async () => {
+  const files = [...document.getElementById("files").files].sort((a, b) => a.name.localeCompare(b.name));
+  if (files.length === 0) { log("Pick the page images first."); return; }
+  log("Order: " + files.map(f => f.name).join(", ") + "\nLoading…");
+  const images = await Promise.all(files.map(load));
+  const compiler = new window.MINDAR.IMAGE.Compiler();
+  await compiler.compileImageTargets(images, p => log("Order: " + files.map(f => f.name).join(", ") + "\nCompiling " + p.toFixed(0) + "%"));
+  const data = await compiler.exportData();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([data]));
+  link.download = "targets.mind";
+  link.click();
+  log("Done. targets.mind downloaded.");
+};
+</script>
+</body>
+</html>
